@@ -431,3 +431,50 @@ export function makeAsNonChildTransactions(
     deleted: [...(deleteParentTransaction ? [updatedParentTransaction] : [])],
   };
 }
+
+export function createSplitsWithTax(
+  parentTransaction: TransactionEntity,
+  taxAmount: number,
+  numSplits: number,
+): TransactionEntity[] {
+  const parentAmount = num(parentTransaction.amount);
+  const preTaxTotal = parentAmount - taxAmount;
+
+  // Calculate the base amount per split (pre-tax)
+  const amountPerSplit = Math.floor(preTaxTotal / numSplits);
+
+  const splits: TransactionEntity[] = [];
+  let totalAllocated = 0;
+  let totalTaxAllocated = 0;
+
+  // Create all splits except the last one
+  for (let i = 0; i < numSplits - 1; i++) {
+    // Calculate proportional tax for this split
+    const splitTax = Math.round((taxAmount * amountPerSplit) / preTaxTotal);
+    const splitTotal = amountPerSplit + splitTax;
+
+    splits.push(
+      makeChild(parentTransaction, {
+        amount: splitTotal,
+        sort_order: -(i + 1),
+      }),
+    );
+
+    totalAllocated += amountPerSplit;
+    totalTaxAllocated += splitTax;
+  }
+
+  // Last split gets the remainder to handle rounding
+  const remainingPreTax = preTaxTotal - totalAllocated;
+  const remainingTax = taxAmount - totalTaxAllocated;
+  const lastSplitTotal = remainingPreTax + remainingTax;
+
+  splits.push(
+    makeChild(parentTransaction, {
+      amount: lastSplitTotal,
+      sort_order: -(numSplits),
+    }),
+  );
+
+  return splits;
+}

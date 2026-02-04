@@ -12,6 +12,7 @@ import { getUpcomingDays } from 'loot-core/shared/schedules';
 import {
   addSplitTransaction,
   applyTransactionDiff,
+  createSplitsWithTax,
   realizeTempTransactions,
   splitTransaction,
   updateTransaction,
@@ -504,6 +505,39 @@ export function TransactionList({
     [isLearnCategoriesEnabled, onChange],
   );
 
+  const onSplitWithTax = useCallback(
+    (id: TransactionEntity['id']) => {
+      const transaction = transactionsLatest.current.find(t => t.id === id);
+      if (!transaction) return;
+
+      dispatch(
+        pushModal({
+          modal: {
+            name: 'split-with-tax',
+            options: {
+              transactionAmount: transaction.amount,
+              onSubmit: (taxAmount: number, numSplits: number) => {
+                const changes = splitTransaction(
+                  transactionsLatest.current,
+                  id,
+                  parent => createSplitsWithTax(parent, taxAmount, numSplits),
+                );
+                onChange(changes.newTransaction, changes.data);
+                saveDiffAndApply(
+                  changes.diff,
+                  changes,
+                  onChange,
+                  isLearnCategoriesEnabled,
+                );
+              },
+            },
+          },
+        }),
+      );
+    },
+    [dispatch, isLearnCategoriesEnabled, onChange],
+  );
+
   const onApplyRules = useCallback(
     async (
       transaction: TransactionEntity,
@@ -622,6 +656,7 @@ export function TransactionList({
       onSave={onSave}
       onApplyRules={onApplyRules}
       onSplit={onSplit}
+      onSplitWithTax={onSplitWithTax}
       onCloseAddTransaction={onCloseAddTransaction}
       onAdd={onAdd}
       onAddSplit={onAddSplit}

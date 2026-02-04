@@ -869,6 +869,7 @@ type TransactionProps = {
   ) => void;
   onMakeAsNonSplitTransactions?: (ids: TransactionEntity['id'][]) => void;
   onSplit: (id: TransactionEntity['id']) => void;
+  onSplitWithTax: (id: TransactionEntity['id']) => void;
   onToggleSplit: (id: TransactionEntity['id']) => void;
   onCreatePayee: (name: string) => Promise<null | PayeeEntity['id']>;
   onManagePayees: (id: PayeeEntity['id'] | undefined) => void;
@@ -916,6 +917,7 @@ const Transaction = memo(function Transaction({
   onScheduleAction,
   onMakeAsNonSplitTransactions,
   onSplit,
+  onSplitWithTax,
   onManagePayees,
   onCreatePayee,
   onToggleSplit,
@@ -1563,6 +1565,8 @@ const Transaction = memo(function Transaction({
           onUpdate={async value => {
             if (value === 'split') {
               onSplit(transaction.id);
+            } else if (value === 'split-with-tax') {
+              onSplitWithTax(transaction.id);
             } else {
               onUpdate('category', value);
             }
@@ -1798,6 +1802,7 @@ type NewTransactionProps = {
     name: string,
   ) => void;
   onSplit: (id: TransactionEntity['id']) => void;
+  onSplitWithTax: (id: TransactionEntity['id']) => void;
   payees: PayeeEntity[];
   showAccount?: boolean;
   showBalance?: boolean;
@@ -1824,6 +1829,7 @@ function NewTransaction({
   hideFraction,
   onClose,
   onSplit,
+  onSplitWithTax,
   onToggleSplit,
   onEdit,
   onDelete,
@@ -1898,6 +1904,7 @@ function NewTransaction({
           onEdit={onEdit}
           onSave={onSave}
           onSplit={onSplit}
+          onSplitWithTax={onSplitWithTax}
           onToggleSplit={onToggleSplit}
           onDelete={onDelete}
           onManagePayees={onManagePayees}
@@ -1996,6 +2003,7 @@ type TransactionTableInnerProps = {
     field: string,
   ) => Promise<TransactionEntity>;
   onSplit: (id: TransactionEntity['id']) => void;
+  onSplitWithTax: (id: TransactionEntity['id']) => void;
   onAddSplit: (id: TransactionEntity['id']) => void;
   onCloseAddTransaction: () => void;
   onAdd: (transactions: TransactionEntity[]) => void;
@@ -2182,6 +2190,7 @@ function TransactionTableInner({
         onScheduleAction={props.onScheduleAction}
         onMakeAsNonSplitTransactions={props.onMakeAsNonSplitTransactions}
         onSplit={props.onSplit}
+        onSplitWithTax={props.onSplitWithTax}
         onManagePayees={props.onManagePayees}
         onCreatePayee={props.onCreatePayee}
         onToggleSplit={props.onToggleSplit}
@@ -2259,6 +2268,7 @@ function TransactionTableInner({
               onAddSplit={props.onAddSplit}
               onToggleSplit={props.onToggleSplit}
               onSplit={props.onSplit}
+              onSplitWithTax={props.onSplitWithTax}
               onEdit={newNavigator.onEdit}
               onSave={props.onSave}
               onDelete={props.onDelete}

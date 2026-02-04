@@ -431,6 +431,13 @@ export type Modal =
       };
     }
   | {
+      name: 'split-with-tax';
+      options: {
+        transactionAmount: number;
+        onSubmit: (taxAmount: number, numSplits: number) => void;
+      };
+    }
+  | {
       name: 'cover';
       options: {
         title: string;

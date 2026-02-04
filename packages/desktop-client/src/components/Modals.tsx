@@ -63,6 +63,7 @@ import { PluggyAiInitialiseModal } from './modals/PluggyAiInitialiseModal';
 import { ScheduledTransactionMenuModal } from './modals/ScheduledTransactionMenuModal';
 import { SelectLinkedAccountsModal } from './modals/SelectLinkedAccountsModal';
 import { SimpleFinInitialiseModal } from './modals/SimpleFinInitialiseModal';
+import { SplitWithTaxModal } from './modals/SplitWithTaxModal';
 import { TrackingBalanceMenuModal } from './modals/TrackingBalanceMenuModal';
 import { TrackingBudgetMenuModal } from './modals/TrackingBudgetMenuModal';
 import { TrackingBudgetMonthMenuModal } from './modals/TrackingBudgetMonthMenuModal';
@@ -333,6 +334,9 @@ export function Modals() {
 
         case 'transfer':
           return <TransferModal key={key} {...modal.options} />;
+
+        case 'split-with-tax':
+          return <SplitWithTaxModal key={key} {...modal.options} />;
 
         case 'cover':
           return <CoverModal key={key} {...modal.options} />;
