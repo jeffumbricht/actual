@@ -49,6 +49,7 @@ import { getStatusLabel } from 'loot-core/shared/schedules';
 import {
   addSplitTransaction,
   deleteTransaction,
+  distributeRemainderProportionally,
   groupTransaction,
   isPreviewId,
   isTemporaryId,
@@ -869,7 +870,6 @@ type TransactionProps = {
   ) => void;
   onMakeAsNonSplitTransactions?: (ids: TransactionEntity['id'][]) => void;
   onSplit: (id: TransactionEntity['id']) => void;
-  onSplitWithTax: (id: TransactionEntity['id']) => void;
   onToggleSplit: (id: TransactionEntity['id']) => void;
   onCreatePayee: (name: string) => Promise<null | PayeeEntity['id']>;
   onManagePayees: (id: PayeeEntity['id'] | undefined) => void;
@@ -917,7 +917,6 @@ const Transaction = memo(function Transaction({
   onScheduleAction,
   onMakeAsNonSplitTransactions,
   onSplit,
-  onSplitWithTax,
   onManagePayees,
   onCreatePayee,
   onToggleSplit,
@@ -1565,8 +1564,6 @@ const Transaction = memo(function Transaction({
           onUpdate={async value => {
             if (value === 'split') {
               onSplit(transaction.id);
-            } else if (value === 'split-with-tax') {
-              onSplitWithTax(transaction.id);
             } else {
               onUpdate('category', value);
             }
@@ -1716,8 +1713,10 @@ type TransactionErrorProps = {
   isDeposit: boolean;
   onAddSplit: () => void;
   onDistributeRemainder: () => void;
+  onDistributeProportionally: () => void;
   style?: CSSProperties;
   canDistributeRemainder: boolean;
+  canDistributeProportionally: boolean;
 };
 
 function TransactionError({
@@ -1725,8 +1724,10 @@ function TransactionError({
   isDeposit,
   onAddSplit,
   onDistributeRemainder,
+  onDistributeProportionally,
   style,
   canDistributeRemainder,
+  canDistributeProportionally,
 }: TransactionErrorProps) {
   switch (error.type) {
     case 'SplitTransactionError':
@@ -1760,6 +1761,15 @@ function TransactionError({
               <Trans>Distribute</Trans>
             </Button>
             <Button
+              variant="normal"
+              style={{ marginLeft: 10 }}
+              onPress={onDistributeProportionally}
+              data-testid="distribute-proportionally-button"
+              isDisabled={!canDistributeProportionally}
+            >
+              <Trans>Distribute Proportionally</Trans>
+            </Button>
+            <Button
               variant="primary"
               style={{ marginLeft: 10, padding: '4px 10px' }}
               onPress={onAddSplit}
@@ -1791,6 +1801,7 @@ type NewTransactionProps = {
   onCreatePayee: (name: string) => Promise<null | PayeeEntity['id']>;
   onDelete: (id: TransactionEntity['id']) => void;
   onDistributeRemainder: (id: TransactionEntity['id']) => void;
+  onDistributeProportionally: (id: TransactionEntity['id']) => void;
   onEdit: (id: TransactionEntity['id'], field: string) => void;
   onManagePayees: (id: PayeeEntity['id'] | undefined) => void;
   onNavigateToSchedule: (id: ScheduleEntity['id']) => void;
@@ -1802,7 +1813,6 @@ type NewTransactionProps = {
     name: string,
   ) => void;
   onSplit: (id: TransactionEntity['id']) => void;
-  onSplitWithTax: (id: TransactionEntity['id']) => void;
   payees: PayeeEntity[];
   showAccount?: boolean;
   showBalance?: boolean;
@@ -1829,7 +1839,6 @@ function NewTransaction({
   hideFraction,
   onClose,
   onSplit,
-  onSplitWithTax,
   onToggleSplit,
   onEdit,
   onDelete,
@@ -1838,6 +1847,7 @@ function NewTransaction({
   onAddAndClose,
   onAddSplit,
   onDistributeRemainder,
+  onDistributeProportionally,
   onManagePayees,
   onCreatePayee,
   onNavigateToTransferAccount,
@@ -1853,6 +1863,7 @@ function NewTransaction({
     t => t.parent_id === transactions[0].id,
   );
   const emptyChildTransactions = childTransactions.filter(t => t.amount === 0);
+  const nonEmptyChildTransactions = childTransactions.filter(t => t.amount !== 0);
 
   const addButtonRef = useRef(null);
   useProperFocus(addButtonRef, focusedField === 'add');
@@ -1904,7 +1915,6 @@ function NewTransaction({
           onEdit={onEdit}
           onSave={onSave}
           onSplit={onSplit}
-          onSplitWithTax={onSplitWithTax}
           onToggleSplit={onToggleSplit}
           onDelete={onDelete}
           onManagePayees={onManagePayees}
@@ -1944,7 +1954,11 @@ function NewTransaction({
             onDistributeRemainder={() =>
               onDistributeRemainder(transactions[0].id)
             }
+            onDistributeProportionally={() =>
+              onDistributeProportionally(transactions[0].id)
+            }
             canDistributeRemainder={emptyChildTransactions.length > 0}
+            canDistributeProportionally={nonEmptyChildTransactions.length > 0}
           />
         ) : (
           <Button
@@ -2003,7 +2017,6 @@ type TransactionTableInnerProps = {
     field: string,
   ) => Promise<TransactionEntity>;
   onSplit: (id: TransactionEntity['id']) => void;
-  onSplitWithTax: (id: TransactionEntity['id']) => void;
   onAddSplit: (id: TransactionEntity['id']) => void;
   onCloseAddTransaction: () => void;
   onAdd: (transactions: TransactionEntity[]) => void;
@@ -2033,6 +2046,7 @@ type TransactionTableInnerProps = {
   onAddTemporary: (id?: TransactionEntity['id']) => void;
   onAddAndCloseTemporary: () => void;
   onDistributeRemainder: (id: TransactionEntity['id']) => void;
+  onDistributeProportionally: (id: TransactionEntity['id']) => void;
   onToggleSplit: (id: TransactionEntity['id']) => void;
   onManagePayees: (id?: PayeeEntity['id']) => void;
 
@@ -2152,9 +2166,11 @@ function TransactionTableInner({
     const childTransactions = trans.is_parent
       ? props.transactionsByParent[trans.id]
       : null;
-    const emptyChildTransactions = props.transactionsByParent[
+    const siblingTransactions = props.transactionsByParent[
       (trans.is_parent ? trans.id : trans.parent_id) || ''
-    ]?.filter(t => t.amount === 0);
+    ] || [];
+    const emptyChildTransactions = siblingTransactions.filter(t => t.amount === 0);
+    const nonEmptyChildTransactions = siblingTransactions.filter(t => t.amount !== 0);
 
     return (
       <Transaction
@@ -2190,7 +2206,6 @@ function TransactionTableInner({
         onScheduleAction={props.onScheduleAction}
         onMakeAsNonSplitTransactions={props.onMakeAsNonSplitTransactions}
         onSplit={props.onSplit}
-        onSplitWithTax={props.onSplitWithTax}
         onManagePayees={props.onManagePayees}
         onCreatePayee={props.onCreatePayee}
         onToggleSplit={props.onToggleSplit}
@@ -2206,7 +2221,11 @@ function TransactionTableInner({
               onDistributeRemainder={() =>
                 props.onDistributeRemainder(trans.id)
               }
+              onDistributeProportionally={() =>
+                props.onDistributeProportionally(trans.id)
+              }
               canDistributeRemainder={emptyChildTransactions.length > 0}
+              canDistributeProportionally={nonEmptyChildTransactions.length > 0}
             />
           )
         }
@@ -2268,7 +2287,6 @@ function TransactionTableInner({
               onAddSplit={props.onAddSplit}
               onToggleSplit={props.onToggleSplit}
               onSplit={props.onSplit}
-              onSplitWithTax={props.onSplitWithTax}
               onEdit={newNavigator.onEdit}
               onSave={props.onSave}
               onDelete={props.onDelete}
@@ -2278,6 +2296,7 @@ function TransactionTableInner({
               onNavigateToSchedule={onNavigateToSchedule}
               onNotesTagClick={onNotesTagClick}
               onDistributeRemainder={props.onDistributeRemainder}
+              onDistributeProportionally={props.onDistributeProportionally}
               showHiddenCategories={showHiddenCategories}
             />
           </View>
@@ -2980,6 +2999,64 @@ export const TransactionTable = forwardRef(
       [onSave],
     );
 
+    const onDistributeProportionally = useCallback(
+      async (id: TransactionEntity['id']) => {
+        const { transactions, newNavigator, tableNavigator, newTransactions } =
+          latestState.current;
+
+        const targetTransactions = isTemporaryId(id)
+          ? newTransactions
+          : transactions;
+        const transaction = targetTransactions.find(t => t.id === id);
+
+        const parentTransaction = transaction?.is_parent
+          ? transaction
+          : targetTransactions.find(t => t.id === transaction?.parent_id);
+
+        const siblingTransactions = targetTransactions.filter(
+          t =>
+            t.parent_id &&
+            t.parent_id ===
+              (transaction?.is_parent
+                ? transaction?.id
+                : transaction?.parent_id),
+        );
+
+        const nonEmptyTransactions = siblingTransactions.filter(
+          t => t.amount !== 0,
+        );
+
+        if (!parentTransaction || nonEmptyTransactions.length === 0) {
+          return;
+        }
+
+        const remainingAmount =
+          parentTransaction.amount -
+          siblingTransactions.reduce((acc, t) => acc + t.amount, 0);
+
+        const additions = distributeRemainderProportionally(
+          siblingTransactions,
+          remainingAmount,
+        );
+
+        if (isTemporaryId(id)) {
+          newNavigator.onEdit(null);
+        } else {
+          tableNavigator.onEdit(null);
+        }
+
+        for (const [index, transaction] of siblingTransactions.entries()) {
+          if (additions[index] !== 0) {
+            await onSave({
+              ...transaction,
+              amount: transaction.amount + additions[index],
+            });
+          }
+        }
+      },
+      [onSave],
+    );
+
     function onCloseAddTransaction() {
       setNewTransactions(
         makeTemporaryTransactions(
@@ -3032,6 +3109,7 @@ export const TransactionTable = forwardRef(
             onAddAndCloseTemporary={onAddAndCloseTemporary}
             onAddSplit={onAddSplit}
             onDistributeRemainder={onDistributeRemainder}
+            onDistributeProportionally={onDistributeProportionally}
             onCloseAddTransaction={onCloseAddTransaction}
             onToggleSplit={onToggleSplit}
             newTransactions={newTransactions ?? []}

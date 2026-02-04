@@ -432,49 +432,45 @@ export function makeAsNonChildTransactions(
   };
 }
 
-export function createSplitsWithTax(
-  parentTransaction: TransactionEntity,
-  taxAmount: number,
-  numSplits: number,
-): TransactionEntity[] {
-  const parentAmount = num(parentTransaction.amount);
-  const preTaxTotal = parentAmount - taxAmount;
+export function distributeRemainderProportionally(
+  splits: TransactionEntity[],
+  remainder: number,
+): number[] {
+  // Get splits with non-zero amounts to use as the base for proportional distribution
+  const nonZeroSplits = splits.filter(s => s.amount !== 0);
 
-  // Calculate the base amount per split (pre-tax)
-  const amountPerSplit = Math.floor(preTaxTotal / numSplits);
-
-  const splits: TransactionEntity[] = [];
-  let totalAllocated = 0;
-  let totalTaxAllocated = 0;
-
-  // Create all splits except the last one
-  for (let i = 0; i < numSplits - 1; i++) {
-    // Calculate proportional tax for this split
-    const splitTax = Math.round((taxAmount * amountPerSplit) / preTaxTotal);
-    const splitTotal = amountPerSplit + splitTax;
-
-    splits.push(
-      makeChild(parentTransaction, {
-        amount: splitTotal,
-        sort_order: -(i + 1),
-      }),
-    );
-
-    totalAllocated += amountPerSplit;
-    totalTaxAllocated += splitTax;
+  if (nonZeroSplits.length === 0) {
+    // If all splits are zero, return zeros
+    return splits.map(() => 0);
   }
 
-  // Last split gets the remainder to handle rounding
-  const remainingPreTax = preTaxTotal - totalAllocated;
-  const remainingTax = taxAmount - totalTaxAllocated;
-  const lastSplitTotal = remainingPreTax + remainingTax;
-
-  splits.push(
-    makeChild(parentTransaction, {
-      amount: lastSplitTotal,
-      sort_order: -(numSplits),
-    }),
+  // Calculate the total of current non-zero split amounts
+  const currentTotal = nonZeroSplits.reduce(
+    (sum, split) => sum + num(split.amount),
+    0,
   );
 
-  return splits;
+  // Calculate proportional additions for each split
+  const additions: number[] = [];
+  let totalAllocated = 0;
+
+  for (let i = 0; i < splits.length; i++) {
+    const split = splits[i];
+
+    if (split.amount === 0) {
+      // Zero splits get nothing
+      additions.push(0);
+    } else if (i === splits.length - 1) {
+      // Last split gets the remainder to handle rounding
+      additions.push(remainder - totalAllocated);
+    } else {
+      // Calculate proportional share based on percentage of current total
+      const proportion = num(split.amount) / currentTotal;
+      const addition = Math.round(remainder * proportion);
+      additions.push(addition);
+      totalAllocated += addition;
+    }
+  }
+
+  return additions;
 }
