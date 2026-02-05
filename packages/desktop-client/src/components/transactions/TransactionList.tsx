@@ -12,7 +12,6 @@ import { getUpcomingDays } from 'loot-core/shared/schedules';
 import {
   addSplitTransaction,
   applyTransactionDiff,
-  createSplitsWithTax,
   realizeTempTransactions,
   splitTransaction,
   updateTransaction,
@@ -37,7 +36,6 @@ import {
 import { type TableHandleRef } from '@desktop-client/components/table';
 import { useNavigate } from '@desktop-client/hooks/useNavigate';
 import { useSyncedPref } from '@desktop-client/hooks/useSyncedPref';
-import { pushModal } from '@desktop-client/modals/modalsSlice';
 import { addNotification } from '@desktop-client/notifications/notificationsSlice';
 import { useDispatch } from '@desktop-client/redux';
 
@@ -505,39 +503,6 @@ export function TransactionList({
     [isLearnCategoriesEnabled, onChange],
   );
 
-  const onSplitWithTax = useCallback(
-    (id: TransactionEntity['id']) => {
-      const transaction = transactionsLatest.current.find(t => t.id === id);
-      if (!transaction) return;
-
-      dispatch(
-        pushModal({
-          modal: {
-            name: 'split-with-tax',
-            options: {
-              transactionAmount: transaction.amount,
-              onSubmit: (taxAmount: number, numSplits: number) => {
-                const changes = splitTransaction(
-                  transactionsLatest.current,
-                  id,
-                  parent => createSplitsWithTax(parent, taxAmount, numSplits),
-                );
-                onChange(changes.newTransaction, changes.data);
-                saveDiffAndApply(
-                  changes.diff,
-                  changes,
-                  onChange,
-                  isLearnCategoriesEnabled,
-                );
-              },
-            },
-          },
-        }),
-      );
-    },
-    [dispatch, isLearnCategoriesEnabled, onChange],
-  );
-
   const onApplyRules = useCallback(
     async (
       transaction: TransactionEntity,
@@ -656,7 +621,6 @@ export function TransactionList({
       onSave={onSave}
       onApplyRules={onApplyRules}
       onSplit={onSplit}
-      onSplitWithTax={onSplitWithTax}
       onCloseAddTransaction={onCloseAddTransaction}
       onAdd={onAdd}
       onAddSplit={onAddSplit}

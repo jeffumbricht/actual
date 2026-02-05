@@ -14,7 +14,6 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { SvgSplit } from '@actual-app/components/icons/v0';
-import { SvgCalculator } from '@actual-app/components/icons/v1';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { TextOneLine } from '@actual-app/components/text-one-line';
@@ -80,64 +79,52 @@ function CategoryList({
   showBalances,
 }: CategoryListProps) {
   const { t } = useTranslation();
-  const { splitTransaction, splitWithTaxTransaction, groupedCategories } =
-    useMemo(() => {
-      return items.reduce(
-        (acc, item, index) => {
-          if (item.id === 'split') {
-            acc.splitTransaction = { ...item, highlightedIndex: index };
-            return acc;
-          }
-
-          if (item.id === 'split-with-tax') {
-            acc.splitWithTaxTransaction = { ...item, highlightedIndex: index };
-            return acc;
-          }
-
-          const groupId = item.group?.id || '';
-          const existing = acc.groupedCategories.find(
-            x => x.group?.id === groupId,
-          );
-          const itemWithIndex = {
-            ...item,
-            highlightedIndex: index,
-          };
-
-          if (!existing) {
-            acc.groupedCategories.push({
-              group: item.group ?? null,
-              categories: [itemWithIndex],
-            });
-          } else {
-            existing.categories.push(itemWithIndex);
-          }
-
+  const { splitTransaction, groupedCategories } = useMemo(() => {
+    return items.reduce(
+      (acc, item, index) => {
+        if (item.id === 'split') {
+          acc.splitTransaction = { ...item, highlightedIndex: index };
           return acc;
-        },
-        {
-          splitTransaction: null,
-          splitWithTaxTransaction: null,
-          groupedCategories: [],
-        } as {
-          splitTransaction:
-            | (CategoryAutocompleteItem & {
-                highlightedIndex: number;
-              })
-            | null;
-          splitWithTaxTransaction:
-            | (CategoryAutocompleteItem & {
-                highlightedIndex: number;
-              })
-            | null;
-          groupedCategories: Array<{
-            group: CategoryGroupEntity | null;
-            categories: Array<
-              CategoryAutocompleteItem & { highlightedIndex: number }
-            >;
-          }>;
-        },
-      );
-    }, [items]);
+        }
+
+        const groupId = item.group?.id || '';
+        const existing = acc.groupedCategories.find(
+          x => x.group?.id === groupId,
+        );
+        const itemWithIndex = {
+          ...item,
+          highlightedIndex: index,
+        };
+
+        if (!existing) {
+          acc.groupedCategories.push({
+            group: item.group ?? null,
+            categories: [itemWithIndex],
+          });
+        } else {
+          existing.categories.push(itemWithIndex);
+        }
+
+        return acc;
+      },
+      {
+        splitTransaction: null,
+        groupedCategories: [],
+      } as {
+        splitTransaction:
+          | (CategoryAutocompleteItem & {
+              highlightedIndex: number;
+            })
+          | null;
+        groupedCategories: Array<{
+          group: CategoryGroupEntity | null;
+          categories: Array<
+            CategoryAutocompleteItem & { highlightedIndex: number }
+          >;
+        }>;
+      },
+    );
+  }, [items]);
 
   return (
     <View>
@@ -162,22 +149,6 @@ function CategoryList({
               highlighted:
                 splitTransaction.highlightedIndex === highlightedIndex,
               embedded,
-            });
-          })()}
-        {splitWithTaxTransaction &&
-          (() => {
-            const splitButtonProps = getItemProps
-              ? getItemProps({ item: splitWithTaxTransaction })
-              : {};
-            const { onClick, ...restSplitButtonProps } = splitButtonProps;
-            return renderSplitTransactionButton({
-              key: 'split-with-tax',
-              ...restSplitButtonProps,
-              onClick,
-              highlighted:
-                splitWithTaxTransaction.highlightedIndex === highlightedIndex,
-              embedded,
-              Icon: SvgCalculator,
             });
           })()}
         {groupedCategories.map(({ group, categories }) => {
@@ -224,9 +195,6 @@ function customSort(obj: CategoryAutocompleteItem, value: string): number {
   const name = getNormalisedString(obj.name);
   const groupName = obj.group ? getNormalisedString(obj.group.name) : '';
   if (obj.id === 'split') {
-    return -3;
-  }
-  if (obj.id === 'split-with-tax') {
     return -2;
   }
   if (name.includes(value)) {
@@ -281,10 +249,7 @@ export function CategoryAutocomplete({
             })),
         ),
       showSplitOption
-        ? [
-            { id: 'split', name: '' } as CategoryAutocompleteItem,
-            { id: 'split-with-tax', name: '' } as CategoryAutocompleteItem,
-          ]
+        ? [{ id: 'split', name: '' } as CategoryAutocompleteItem]
         : [],
     );
 
@@ -292,7 +257,6 @@ export function CategoryAutocomplete({
       return allSuggestions.filter(
         suggestion =>
           suggestion.id === 'split' ||
-          suggestion.id === 'split-with-tax' ||
           (!suggestion.hidden && !suggestion.group?.hidden),
       );
     }
@@ -313,7 +277,7 @@ export function CategoryAutocomplete({
       const normalizedValue = getNormalisedString(value);
       return suggestions
         .filter(suggestion => {
-          if (suggestion.id === 'split' || suggestion.id === 'split-with-tax') {
+          if (suggestion.id === 'split') {
             return true;
           }
 
@@ -348,11 +312,7 @@ export function CategoryAutocomplete({
         if (suggestions.length === 0) {
           return null;
         } else if (suggestions[0].id === 'split') {
-          // Highlight the first category since the split options are at the top.
-          // If split-with-tax is at index 1, skip to index 2, otherwise go to index 1.
-          if (suggestions.length > 1 && suggestions[1].id === 'split-with-tax') {
-            return suggestions.length > 2 ? 2 : null;
-          }
+          // Highlight the first category since the split option is at index 0.
           return suggestions.length > 1 ? 1 : null;
         }
         return 0;
@@ -388,7 +348,6 @@ type SplitTransactionButtonProps = ComponentPropsWithoutRef<typeof View> & {
   highlighted?: boolean;
   embedded?: boolean;
   style?: CSSProperties;
-  key?: string;
 };
 
 function SplitTransactionButton({
@@ -398,13 +357,6 @@ function SplitTransactionButton({
   style,
   ...props
 }: SplitTransactionButtonProps) {
-  const buttonText =
-    props.key === 'split-with-tax' ? (
-      <Trans>Split with Tax</Trans>
-    ) : (
-      <Trans>Split Transaction</Trans>
-    );
-
   return (
     <View
       // Downshift calls `setTimeout(..., 250)` in the `onMouseMove`
@@ -457,7 +409,7 @@ function SplitTransactionButton({
           <SvgSplit width={10} height={10} style={{ marginRight: 5 }} />
         )}
       </Text>
-      {buttonText}
+      <Trans>Split Transaction</Trans>
     </View>
   );
 }
